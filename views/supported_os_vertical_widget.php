@@ -2,7 +2,7 @@
     <div class="panel panel-default" id="os-supported-vertical-widget">
         <div class="panel-heading">
             <h3 class="panel-title"><i class="fa fa-level-up"></i>
-                <span data-i18n="supported_os.highest_supported"></span>
+                <span data-i18n="supported_os.installed_macos"></span>
                 <list-link data-url="/show/listing/supported_os/supported_os"></list-link>
             </h3>
         </div>
@@ -18,7 +18,7 @@
 <script>
 $(document).on('appReady', function() {
 
-    var osUrl = appUrl + '/module/supported_os/os';
+    var osUrl = appUrl + '/module/machine/os';
     var supportedUrl = appUrl + '/module/supported_os/get_admin_data';
 
     const macosToDarwin = {

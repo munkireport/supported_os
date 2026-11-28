@@ -1,6 +1,5 @@
 {
     "name": "munkireport/supported_os",
     "description": "Module for munkireport.",
-    "license": "MIT",
-    "version": "2.15.0-RC1"
+    "license": "MIT"
 }

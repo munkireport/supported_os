@@ -1,15 +1,4 @@
-<div id="lister" style="font-size: large; float: right;">
-    <a href="/show/listing/supported_os/supported_os" title="List">
-        <i class="btn btn-default tab-btn fa fa-list-alt"></i>
-    </a>
-</div>
-<div id="report_btn" style="font-size: large; float: right;">
-    <a href="/show/report/supported_os/supported_os" title="Report">
-        <i class="btn btn-default tab-btn fa fa-bar-chart-o"></i>
-    </a>
-</div>
-
-<h2><i class="fa fa-apple"></i> Supported OS <button type="button" id="supported-os-recheck" data-i18n="supported_os.recheck" class="btn btn-default btn-xs"></button></h2>
+<h2>Supported OS  <a data-i18n="supported_os.recheck" class="btn btn-default btn-xs" href="<?php echo url('module/supported_os/recheck_highest_os/' . $serial_number);?>"></a></h2>
 
 <div id="supported_os-msg" data-i18n="listing.loading" class="col-lg-12 text-center"></div>
     <div id="supported_os-view" class="row hide">

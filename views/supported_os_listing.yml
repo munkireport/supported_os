@@ -1,4 +1,4 @@
-i18n_title: supported_os.supported_os
+i18n_title: supported_os.listingtitle
 not_null_column: supported_os.current_os
 row_class: supported_os.needsUpdate
 js_link: module/supported_os/js/supported_os

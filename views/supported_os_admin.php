@@ -43,7 +43,7 @@ $(document).on('appReady', function(e, lang) {
     });
 
     // Generate pull all button and header    
-    $('#supported_os_pull_all').html('<h3 class="col-lg-6" >&nbsp;&nbsp;<i class="fa fa-apple"></i> '+i18n.t('supported_os.title_admin')+'&nbsp;&nbsp;<button id="GetAllSupportedOS" class="btn btn-default btn-xs">'+i18n.t("supported_os.pull_in_all")+'</button>&nbsp;&nbsp;<button id="UpdateSupportedOS" class="btn btn-default btn-xs">'+i18n.t("supported_os.update_cache_file")+'</button>&nbsp;<i id="GetAllSupportedOSProgess" class="hide fa fa-cog fa-spin" aria-hidden="true"></i></h3>');
+    $('#supported_os_pull_all').html('<h3 class="col-lg-6" >&nbsp;&nbsp;'+i18n.t('supported_os.title_admin')+'&nbsp;&nbsp;<button id="GetAllSupportedOS" class="btn btn-default btn-xs">'+i18n.t("supported_os.pull_in_all")+'</button>&nbsp;&nbsp;<button id="UpdateSupportedOS" class="btn btn-default btn-xs">'+i18n.t("supported_os.update_cache_file")+'</button>&nbsp;<i id="GetAllSupportedOSProgess" class="hide fa fa-cog fa-spin" aria-hidden="true"></i></h3>');
     
     // Update cache file function
     $('#UpdateSupportedOS').click(function (e) {

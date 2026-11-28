@@ -1,4 +1,3 @@
-icon: fa-apple
 admin_pages:
     admin:
         view: supported_os_admin
