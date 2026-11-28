@@ -5,6 +5,8 @@ use munkireport\lib\Request;
 
 class Supported_os_model extends \Model
 {
+    private static $decodedYaml = null;
+
     public function __construct($serial = '')
     {
         parent::__construct('id', 'supported_os'); // Primary key, tablename
@@ -26,46 +28,34 @@ class Supported_os_model extends \Model
         configAppendFile(__DIR__ . '/config.php');
     }
 
-    // ------------------------------------------------------------------------
-
     /**
-     * Process method, is called by the client
+     * Load and parse supported_os YAML once per PHP request.
      *
-     * @return void
-     * @author tuxudo
-     **/
-    public function process($data)
+     * @param bool $skip_cache_refresh
+     * @return array
+     */
+    private function getDecodedSupportedOsYaml($skip_cache_refresh = false)
     {
-        // Check if we have data
-        if ( ! $data){
-            throw new Exception("Error Processing Request: No property list found", 1);
+        if (is_array(self::$decodedYaml)) {
+            return self::$decodedYaml;
         }
 
-        // Check if we have cached supported OS YAML
         $cached_data_time = munkireport\models\Cache::select('value')
                         ->where('module', 'supported_os')
                         ->where('property', 'last_update')
                         ->value('value');
-
-        // Get the current time
         $current_time = time();
 
-        // Check if we have a null result or a week has passed
-        if($cached_data_time == null || ($current_time > ($cached_data_time + 604800))){
-
-            // Get YAML from supported_os GitHub repo
+        if (!$skip_cache_refresh && ($cached_data_time == null || ($current_time > ($cached_data_time + 604800)))) {
             $web_request = new Request();
             $options = ['http_errors' => false];
             $yaml_result = (string) $web_request->get('https://raw.githubusercontent.com/munkireport/supported_os/master/supported_os_data.yml', $options);
 
-            // Check if we got results
             if (strpos($yaml_result, 'current_os: ') === false ){
                 error_log("Unable to fetch new YAML from supported_os GitHub page!! Using local version instead. ");
-                // print_r("Unable to fetch new YAML from supported_os GitHub page!! Using local version instead. ");
                 $yaml_result = file_get_contents(__DIR__ . '/supported_os_data.yml');
                 $cache_source = 2;
             } else {
-                // print_r("Updating cache file from GitHub page. ");
                 $cache_source = 1;
             }
 
@@ -79,7 +69,6 @@ class Supported_os_model extends \Model
                 $mult = $mult / 100;
             }
 
-            // Save new cache data to the cache table
             munkireport\models\Cache::updateOrCreate(
                 [
                     'module' => 'supported_os',
@@ -117,20 +106,43 @@ class Supported_os_model extends \Model
                 ]
             );
         } else {
-
-            // Retrieve cached YAML from database
             $yaml_result = munkireport\models\Cache::select('value')
                             ->where('module', 'supported_os')
                             ->where('property', 'yaml')
                             ->value('value');
         }
 
-        // Decode YAML
+        if ($yaml_result === null || $yaml_result === '') {
+            self::$decodedYaml = [];
+            return self::$decodedYaml;
+        }
+
         $yaml_data = (object) Symfony\Component\Yaml\Yaml::parse($yaml_result);
         $yaml_data = json_decode(json_encode($yaml_data), TRUE);
-        $highest_os = $yaml_data['highest'];
-        $shipping_os = $yaml_data['shipping'];
-        $most_current_os = $yaml_data['current_os'];
+        self::$decodedYaml = is_array($yaml_data) ? $yaml_data : [];
+
+        return self::$decodedYaml;
+    }
+
+    /**
+     * Process method, is called by the client
+     *
+     * @return void
+     * @author tuxudo
+     **/
+    public function process($data, $options = [])
+    {
+        // Check if we have data
+        if ( ! $data){
+            throw new Exception("Error Processing Request: No property list found", 1);
+        }
+
+        $skip_cache_refresh = is_array($options) && !empty($options['skip_cache_refresh']);
+        $current_time = time();
+        $yaml_data = $this->getDecodedSupportedOsYaml($skip_cache_refresh);
+        $highest_os = $yaml_data['highest'] ?? [];
+        $shipping_os = $yaml_data['shipping'] ?? [];
+        $most_current_os = $yaml_data['current_os'] ?? 0;
 
         // Store existing current_os value
         if(empty($this->rs['current_os'])){
@@ -148,7 +160,7 @@ class Supported_os_model extends \Model
             $this->rs['machine_id'] = $plist['machine_id'];
             $this->rs['current_os'] = $plist['current_os'];
             $this->rs['last_touch'] = $plist['last_touch'];
-
+            
         } else if($data['reprocess']){
             $this->retrieve_record($data['serial_number']);
             $this->rs['serial_number'] = $data['serial_number'];
@@ -205,10 +217,10 @@ class Supported_os_model extends \Model
         if (array_key_exists($model_family, $shipping_os)) {
             // Sort the model ID numbers
             krsort($shipping_os[$model_family]);
-
+            
             // Process each model ID number in the model ID family
             foreach($shipping_os[$model_family] as $model_check=>$model_os){
-
+                
                 // Compare model ID number to shipping OS array, highest first
                 if ($model_num >= $model_check){
                     $this->rs['shipping_os'] = $model_os;
@@ -259,6 +271,8 @@ class Supported_os_model extends \Model
         // Trigger updated macOS event if not nulls and 'supported_os_show_macos_updated' config is set to true
        if(conf('supported_os_show_macos_updated') && ! is_null($stored_current_os) && ! is_null($this->rs['current_os'])){
             // and previous version of macOS is different than new version of macOS
+            // var_dump($stored_current_os);
+            // var_dump($this->rs['current_os']);
             if (intval($stored_current_os) !== intval($this->rs['current_os'])){
                 $this->_storeEvents($stored_current_os, $this->rs['current_os']);
             }
@@ -279,7 +293,7 @@ class Supported_os_model extends \Model
         $new_version_array = str_split($new_version, 2);
         $new_version_string = $new_version_array[0].".".intval($new_version_array[1]).".".intval($new_version_array[2]);
 
-        $msg = $old_version_string . ' -- ' . $new_version_string; // →
+        $msg = $old_version_string . ' → ' . $new_version_string;
         store_event($this->rs['serial_number'], "macOS updated", 'success', $msg);
     }
 }

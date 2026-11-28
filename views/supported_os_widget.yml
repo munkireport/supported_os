@@ -4,5 +4,8 @@ api_url: /module/supported_os/os
 i18n_title: supported_os.highest_supported
 icon: fa-level-up
 listing_link: /show/listing/supported_os/supported_os
-label_modifier: mr.integerToVersion(label)
+js_link: module/supported_os/js/supported_os
+label_modifier: formatSupportedOSVersion(mr.integerToVersion(label))
 search_component: e.data.label
+quote_search: true
+i18n_tooltip: supported_os.tooltips.highest_supported
