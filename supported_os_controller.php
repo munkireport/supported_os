@@ -20,9 +20,10 @@ class Supported_os_controller extends Module_controller
     {
         echo "You've loaded the supported_os module!";
     }
-
+    
     public function admin()
     {
+
         $obj = new View();
         $obj->view('supported_os_admin', [], $this->module_path.'/views/');
     }
@@ -60,6 +61,8 @@ class Supported_os_controller extends Module_controller
      **/
     public function update_cached_data()
     {
+        require_post();
+
         $queryobj = new Supported_os_model();
 
         // Get YAML from supported_os GitHub
@@ -89,11 +92,11 @@ class Supported_os_controller extends Module_controller
 
         // Get the current time
         $current_time = time();
-
+        
         // Save new cache data to the cache table
         munkireport\models\Cache::updateOrCreate(
             [
-                'module' => 'supported_os',
+                'module' => 'supported_os', 
                 'property' => 'yaml',
             ],[
                 'value' => $yaml_result,
@@ -102,7 +105,7 @@ class Supported_os_controller extends Module_controller
         );
         munkireport\models\Cache::updateOrCreate(
             [
-                'module' => 'supported_os',
+                'module' => 'supported_os', 
                 'property' => 'source',
             ],[
                 'value' => $cache_source,
@@ -111,7 +114,7 @@ class Supported_os_controller extends Module_controller
         );
         munkireport\models\Cache::updateOrCreate(
             [
-                'module' => 'supported_os',
+                'module' => 'supported_os', 
                 'property' => 'current_os',
             ],[
                 'value' => $current_os,
@@ -120,7 +123,7 @@ class Supported_os_controller extends Module_controller
         );
         munkireport\models\Cache::updateOrCreate(
             [
-                'module' => 'supported_os',
+                'module' => 'supported_os', 
                 'property' => 'last_update ',
             ],[
                 'value' => $current_time,
@@ -197,25 +200,39 @@ class Supported_os_controller extends Module_controller
      **/
     public function recheck_highest_os($serial)
     {
-        // Remove non-serial number characters
-        $serial = preg_replace("/[^A-Za-z0-9_\-]/", '', $serial);
+        require_post();
+        $serial = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $serial);
 
-        // Process the serial in the model
+        if (empty($serial) || !authorized_for_serial($serial)) {
+            return [];
+        }
+
         $machine = new Supported_os_model();
-
         $sql = "SELECT machine.machine_model, machine.os_version
                         FROM machine
-                        WHERE serial_number = '".$serial."'";
+                        WHERE serial_number = ?";
+        $machine_info = $machine->query($sql, [$serial]);
+
+        if (empty($machine_info) || empty($machine_info[0]->machine_model)) {
+            redirect("clients/detail/$serial#tab_supported_os-tab");
+            return;
+        }
 
         $data = [];
-        $data["machine_id"] = $machine->query($sql)[0]->machine_model;
-        $data["current_os"] = $machine->query($sql)[0]->os_version;
-        $data["serial_number"] = $serial;
-        $data["reprocess"] = true;
+        $data['machine_id'] = $machine_info[0]->machine_model;
+        $data['current_os'] = $machine_info[0]->os_version;
+        $data['serial_number'] = $serial;
+        $data['reprocess'] = true;
 
         $machine->process($data);
 
-        // Send people back to the client tab once serial is reprocessed
+        $is_ajax = !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+        if ($is_ajax) {
+            jsonView(['status' => 1]);
+            return;
+        }
+
         redirect("clients/detail/$serial#tab_supported_os-tab");
     }
 
@@ -250,7 +267,7 @@ class Supported_os_controller extends Module_controller
      **/
     public function get_data($serial_number = '')
     {
-        $os = new Supported_os_model($serial_number);
+        $os = new Supported_os_model($serial_number);        
         jsonView($os->rs);
     }
 } // End class Supported_os_controller

@@ -1,5 +1,7 @@
 i18n_title: supported_os.listingtitle
 not_null_column: supported_os.current_os
+row_class: supported_os.needsUpdate
+js_link: module/supported_os/js/supported_os
 table:
   - column: machine.computer_name
     i18n_header: listing.computername
@@ -8,8 +10,8 @@ table:
   - column: reportdata.serial_number
     i18n_header: serial
   - {i18n_header: username, column: reportdata.long_username}
-  - {i18n_header: supported_os.current_os, column: supported_os.current_os, formatter: osVersion}
-  - {i18n_header: supported_os.highest_supported, column: supported_os.highest_supported, formatter: osVersion}
+  - {i18n_header: supported_os.current_os, column: supported_os.current_os, formatter: formatSupportedOSCurrentOS}
+  - {i18n_header: supported_os.highest_supported, column: supported_os.highest_supported, formatter: formatSupportedOSHighestSupported}
   - {i18n_header: supported_os.shipping_os, column: supported_os.shipping_os, formatter: osVersion}
   - {i18n_header: supported_os.machine_id, column: supported_os.machine_id}
   - {i18n_header: supported_os.last_touch, column: supported_os.last_touch, formatter: timestampToMoment}

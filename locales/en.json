@@ -18,5 +18,9 @@
     "local": "Local File",
     "github": "GitHub",
     "processing": "Processing",
-    "pull_in_all": "Process All Machines"
+    "pull_in_all": "Process All Machines",
+    "tooltips": {
+        "highest_supported": "Highest macOS version each client hardware can run."
+    },
+    "installed_macos": "Installed macOS"
 }

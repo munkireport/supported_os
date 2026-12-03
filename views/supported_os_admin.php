@@ -52,7 +52,7 @@ $(document).on('appReady', function(e, lang) {
         $('#GetAllSupportedOSProgess').removeClass('hide');
         $('#UpdateSupportedOS').addClass('disabled');
 
-        $.getJSON(appUrl + '/module/supported_os/update_cached_data', function (processdata) {
+        $.post(appUrl + '/module/supported_os/update_cached_data', {}, function (processdata) {
             if(processdata['status'] == 1){
                 var date = new Date(processdata['timestamp'] * 1000);
                 $('#sos_time').html('<span title="'+moment(date).fromNow()+'">'+moment(date).format('llll')+'</span>')
@@ -72,7 +72,7 @@ $(document).on('appReady', function(e, lang) {
                 $('#UpdateSupportedOS').removeClass('disabled');
                 $('#GetAllSupportedOSProgess').addClass('hide');
             }
-        });
+        }, 'json');
     });
 
     supported_os_pull_all_running = 0;
