@@ -144,37 +144,15 @@ class Supported_os_controller extends Module_controller
      **/
     public function pull_all_supported_os_data($incoming_serial = '')
     {
+        // Check if we are returning a list of all serials or processing a serial
+        // Returns either a list of all serial numbers in MunkiReport OR
+        // a JSON of what serial number was just ran with the status of the run
 
-        $incoming_serial = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $incoming_serial);
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $raw_serials = $_POST['serials'] ?? [];
-            if (is_string($raw_serials)) {
-                $decoded = json_decode($raw_serials, true);
-                $serials = is_array($decoded) ? $decoded : [];
-            } elseif (is_array($raw_serials)) {
-                $serials = $raw_serials;
-            } else {
-                $serials = [];
-            }
-            $serials = array_values(array_filter(array_map('strval', $serials)));
-            $serials = array_slice($serials, 0, 50);
-            if (!$serials) {
-                jsonView(['status' => 0, 'results' => [], 'error' => 'No serials']);
-                return;
-            }
-            set_time_limit(120);
-
-            $results = [];
-            foreach ($serials as $serial) {
-                $results[] = $this->process_one_supported_os_serial($serial);
-            }
-            jsonView(['status' => 1, 'results' => $results]);
-            return;
-        }
+        // Remove non-serial number characters
+        $incoming_serial = preg_replace("/[^A-Za-z0-9_\-]/", '', $incoming_serial);
 
         if ( $incoming_serial == ''){
-            // Read-only serial list for the admin pull-all UI
+            // Get all the serial numbers in an object
             $machine = new Supported_os_model();
             $filter = get_machine_group_filter();
 
@@ -183,58 +161,35 @@ class Supported_os_controller extends Module_controller
                         LEFT JOIN reportdata USING (serial_number)
                         $filter";
 
+            // Loop through each serial number for processing
             $out = array();
             foreach ($machine->query($sql) as $serialobj) {
                 $out[] = $serialobj->serial_number;
             }
 
+            // Send result
             jsonView($out);
-            return;
+
+        } else {
+
+            // Get machine model
+            $machine = new Supported_os_model();
+            $sql = "SELECT machine.machine_model, machine.os_version
+                        FROM machine
+                        WHERE serial_number = '".$incoming_serial."'";
+
+            $data = [];
+            $data["machine_id"] = $machine->query($sql)[0]->machine_model;
+            $data["current_os"] = $machine->query($sql)[0]->os_version;
+            $data["serial_number"] = $incoming_serial;
+            $data["reprocess"] = true;
+
+            // Process the serial in the model
+            $machine = new Supported_os_model();
+
+            // Send result
+            jsonView($machine->process($data));
         }
-
-        require_post();
-        jsonView($this->process_one_supported_os_serial($incoming_serial));
-    }
-
-    /**
-     * Rematch one serial against cached supported_os YAML.
-     *
-     * @param string $serial
-     * @return array
-     */
-    private function process_one_supported_os_serial($serial)
-    {
-        $serial = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $serial);
-        if ($serial === '') {
-            return ['serial' => '', 'process_status' => 'Skipping machine, does not exist'];
-        }
-
-        if (!authorized_for_serial($serial)) {
-            return ['serial' => $serial, 'process_status' => 'Not authorized'];
-        }
-
-        $machine = new Supported_os_model();
-        $sql = "SELECT machine.machine_model, machine.os_version
-                    FROM machine
-                    WHERE serial_number = ?";
-        $machine_info = $machine->query($sql, [$serial]);
-        if (empty($machine_info) || empty($machine_info[0]->machine_model)) {
-            return ['serial' => $serial, 'process_status' => 'Skipping machine, does not exist'];
-        }
-
-        $data = [];
-        $data['machine_id'] = $machine_info[0]->machine_model;
-        $data['current_os'] = $machine_info[0]->os_version;
-        $data['serial_number'] = $serial;
-        $data['reprocess'] = true;
-
-        $os_process = new Supported_os_model($serial);
-        $ok = $os_process->process($data, ['skip_cache_refresh' => true]);
-        if ($ok) {
-            return ['serial' => $serial, 'process_status' => 'Machine processed'];
-        }
-
-        return ['serial' => $serial, 'process_status' => 'Machine not matched'];
     }
 
     /**

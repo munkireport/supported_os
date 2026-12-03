@@ -4,12 +4,12 @@
     <div class="row"><span id="supported_os_pull_all"></span></div>
     <div class="col-lg-5">
         <div id="GetAllSupportedOS-Progress" class="progress hide">
-            <div class="progress-bar progress-bar-success progress-bar-striped active" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div>
-            <div class="progress-bar-label"><span id="Progress-Bar-Percent"></span></div>
+            <div class="progress-bar progress-bar-success progress-bar-striped active" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="min-width: 2em; width: 0%;">
+                <span id="Progress-Bar-Percent"></span>
+            </div>
         </div>
         <br id="Progress-Space" class="hide">
         <div id="SupportedOS-Status"></div>
-        <div id="SupportedOS-Match-Errors"></div>
     </div>
 </div>  <!-- /container -->
 
@@ -79,127 +79,85 @@ $(document).on('appReady', function(e, lang) {
 
     // Process all serials
     $('#GetAllSupportedOS').click(function (e) {
+        // Disable button and unhide progress bar
         $('#GetAllSupportedOS').html(i18n.t('supported_os.processing')+'...');
         $('#Progress-Bar-Percent').text('0%');
         $('#GetAllSupportedOS-Progress').removeClass('hide');
         $('#Progress-Space').removeClass('hide');
         $('#GetAllSupportedOS').addClass('disabled');
         $('#UpdateSupportedOS').addClass('disabled');
-        $('#SupportedOS-Match-Errors').empty();
         supported_os_pull_all_running = 1;
 
+        // Get JSON of all serial numbers
         $.getJSON(appUrl + '/module/supported_os/pull_all_supported_os_data', function (processdata) {
-            if (!processdata || !processdata.length) {
-                finishSupportedOsPullAll();
-                return;
-            }
-            process_supported_os_chunks(processdata, 0, 0);
-        }).fail(function () {
-            finishSupportedOsPullAll();
+
+            // Set count of serial numbers to be processed
+            var progressmax = (processdata.length);
+            var progessvalue = 0;;
+            $('.progress-bar').attr('aria-valuemax', progressmax);
+
+            var serial_index = 0;
+            var serial = processdata[0]
+
+            // Process the serial numbers
+            process_serial(serial,progessvalue,progressmax,processdata,serial_index)
         });
     });
 });
 
-function finishSupportedOsPullAll() {
-    $('#GetAllSupportedOS').html(i18n.t('supported_os.pull_in_all'));
-    $('#GetAllSupportedOS').removeClass('disabled');
-    $('#UpdateSupportedOS').removeClass('disabled');
-    supported_os_pull_all_running = 0;
-    $("#Progress-Space").fadeOut(1200, function() {
-        $('#Progress-Space').addClass('hide');
-        var progresselement = document.getElementById('Progress-Space');
-        if (progresselement) {
-            progresselement.style.display = null;
-            progresselement.style.opacity = null;
-        }
-    });
-    $("#GetAllSupportedOS-Progress").fadeOut(1200, function() {
-        $('#GetAllSupportedOS-Progress').addClass('hide');
-        var progresselement = document.getElementById('GetAllSupportedOS-Progress');
-        if (progresselement) {
-            progresselement.style.display = null;
-            progresselement.style.opacity = null;
-        }
-        $('.progress-bar').css('width', 0+'%').attr('aria-valuenow', 0);
-    });
-}
+// Process each serial number one at a time
+function process_serial(serial,progessvalue,progressmax,processdata,serial_index){
 
-function appendSupportedOsMatchError(status, serial) {
-    var line = document.createElement('div');
-    line.textContent = (status || 'Error') + ' -- ' + (serial || '');
-    $('#SupportedOS-Match-Errors').append(line);
-}
+        // Get JSON for each serial number
+        request = $.ajax({
+        url: appUrl + '/module/supported_os/pull_all_supported_os_data/'+processdata[serial_index],
+        type: "get",
+        success: function (obj, resultdata) {
 
-function updateSupportedOsPullProgress(progressvalue, progressmax) {
-    var processpercent = progressmax ? Math.round((progressvalue / progressmax) * 100) : 100;
-    $('.progress-bar').css('width', (processpercent+'%')).attr('aria-valuenow', processpercent).attr('aria-valuemax', progressmax);
-    $('#Progress-Bar-Percent').text(progressvalue+"/"+progressmax);
-}
+            // Calculate progress bar's percent
+            var processpercent = Math.round((((progessvalue+1)/progressmax)*100));
+            progessvalue++
+            $('.progress-bar').css('width', (processpercent+'%')).attr('aria-valuenow', processpercent);
+            $('#Progress-Bar-Percent').text(progessvalue+"/"+progressmax);
 
-function process_supported_os_chunks(processdata, start, progressvalue) {
-    var chunkSize = 50;
-    var progressmax = processdata.length;
-    var chunk = processdata.slice(start, start + chunkSize);
+            // Cleanup and reset when done processing serials
+            if ((progessvalue) == progressmax) {
+                // Make button clickable again and hide process bar elements
+                $('#GetAllSupportedOS').html(i18n.t('supported_os.pull_in_all'));
+                $('#GetAllSupportedOS').removeClass('disabled');
+                $('#UpdateSupportedOS').removeClass('disabled');
+                supported_os_pull_all_running = 0;
+                $("#Progress-Space").fadeOut(1200, function() {
+                    $('#Progress-Space').addClass('hide')
+                    var progresselement = document.getElementById('Progress-Space');
+                    progresselement.style.display = null;
+                    progresselement.style.opacity = null;
+                });
+                $("#GetAllSupportedOS-Progress").fadeOut( 1200, function() {
+                    $('#GetAllSupportedOS-Progress').addClass('hide')
+                    var progresselement = document.getElementById('GetAllSupportedOS-Progress');
+                    progresselement.style.display = null;
+                    progresselement.style.opacity = null;
+                    $('.progress-bar').css('width', 0+'%').attr('aria-valuenow', 0);
+                });
 
-    if (!chunk.length) {
-        finishSupportedOsPullAll();
-        return;
-    }
-
-    $.ajax({
-        url: appUrl + '/module/supported_os/pull_all_supported_os_data',
-        type: 'POST',
-        dataType: 'json',
-        data: { serials: JSON.stringify(chunk) },
-        timeout: 120000,
-        success: function (result) {
-            if (!result || !result.status || !result.results || !result.results.length) {
-                var msg = (result && result.error) ? result.error : 'Chunk failed';
-                for (var i = 0; i < chunk.length; i++) {
-                    appendSupportedOsMatchError(msg, chunk[i]);
-                }
-                progressvalue += chunk.length;
-                updateSupportedOsPullProgress(progressvalue, progressmax);
-                if (progressvalue >= progressmax) {
-                    finishSupportedOsPullAll();
-                    return;
-                }
-                setTimeout(function() {
-                    process_supported_os_chunks(processdata, start + chunkSize, progressvalue);
-                }, 0);
-                return;
+                return true;
             }
-            var items = result.results;
-            for (var i = 0; i < items.length; i++) {
-                var status = items[i].process_status || '';
-                if (status !== 'Machine processed') {
-                    appendSupportedOsMatchError(status, items[i].serial);
-                }
-            }
-            progressvalue += chunk.length;
-            updateSupportedOsPullProgress(progressvalue, progressmax);
-            if (progressvalue >= progressmax) {
-                finishSupportedOsPullAll();
-                return;
-            }
-            setTimeout(function() {
-                process_supported_os_chunks(processdata, start + chunkSize, progressvalue);
-            }, 0);
+
+            // Go to the next serial
+            serial_index++
+
+            // Get next serial
+            serial = processdata[serial_index];
+
+            // Run function again with new serial
+            process_serial(serial,progessvalue,progressmax,processdata,serial_index)
         },
-        error: function(xhr, textStatus, errorThrown) {
-            var msg = textStatus === 'timeout' ? 'Request timeout' : (errorThrown || textStatus);
-            for (var i = 0; i < chunk.length; i++) {
-                appendSupportedOsMatchError(msg, chunk[i]);
+        statusCode: {
+            500: function() {
+                supported_os_pull_all_running = 0;
+                alert("An internal server occurred. Please refresh the page and try again.");
             }
-            progressvalue += chunk.length;
-            updateSupportedOsPullProgress(progressvalue, progressmax);
-            if (progressvalue >= progressmax) {
-                finishSupportedOsPullAll();
-                return;
-            }
-            setTimeout(function() {
-                process_supported_os_chunks(processdata, start + chunkSize, progressvalue);
-            }, 0);
         }
     });
 }
