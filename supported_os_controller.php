@@ -23,9 +23,6 @@ class Supported_os_controller extends Module_controller
     
     public function admin()
     {
-        if (! $this->authorized('global')) {
-            jsonError('You need to be admin', 403);
-        }
 
         $obj = new View();
         $obj->view('supported_os_admin', [], $this->module_path.'/views/');
@@ -65,10 +62,6 @@ class Supported_os_controller extends Module_controller
     public function update_cached_data()
     {
         require_post();
-        if (! $this->authorized('global')) {
-            jsonView(['error' => 'Not authorized'], 403);
-            return;
-        }
 
         $queryobj = new Supported_os_model();
 
@@ -151,10 +144,6 @@ class Supported_os_controller extends Module_controller
      **/
     public function pull_all_supported_os_data($incoming_serial = '')
     {
-        if (! $this->authorized('global')) {
-            jsonView(['error' => 'Not authorized'], 403);
-            return;
-        }
 
         $incoming_serial = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $incoming_serial);
 
