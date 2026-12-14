@@ -2,15 +2,12 @@
     <div class="panel panel-default" id="os-supported-vertical-widget">
         <div class="panel-heading">
             <h3 class="panel-title"><i class="fa fa-level-up"></i>
-                <span data-i18n="supported_os.installed_macos"></span>
+                <span data-i18n="supported_os.highest_supported"></span>
                 <list-link data-url="/show/listing/supported_os/supported_os"></list-link>
             </h3>
         </div>
         <div class="panel-body" style="overflow-x:auto; padding:0;">
-            <svg id="os-bar-plot" style="height:600px;"></svg>
-            <style>
-                #os-bar-plot .nv-x .tick line { display: none; }
-            </style>
+            <svg id="os-bar-plot" style="height:300px;"></svg>
         </div>
     </div><!-- /panel -->
 </div><!-- /col -->
@@ -44,9 +41,8 @@ $(document).on('appReady', function() {
 
         var supportedMacOSVersion = null;
         if (supportedData.current_os) {
-            // current_os is integer-encoded, convert to semantic version first
-            var currentOsVersion = mr.integerToVersion(supportedData.current_os.toString());
-            var match = currentOsVersion.match(/^(\d+)/);
+            var currentOsStr = supportedData.current_os.toString();
+            var match = currentOsStr.match(/^(\d{1,2})/);
             supportedMacOSVersion = match ? parseInt(match[1]) : null;
         }
 
@@ -124,11 +120,6 @@ $(document).on('appReady', function() {
                 }
             });
 
-            if (values.length === 0) {
-                console.warn('No data to display in chart.');
-                return;
-            }
-
             var chartData = [{
                 key: "macOS Major Versions",
                 values: values
@@ -136,14 +127,8 @@ $(document).on('appReady', function() {
 
             var minWidth = values.length * 60 + 175;
             var panelWidth = d3.select('#os-supported-vertical-widget .panel-body').style("width");
-            var width = Math.max(minWidth, parseInt(panelWidth) || 600);
+            var width = Math.max(minWidth, parseInt(panelWidth));
 
-            // Create color array for the chart
-            var colorArray = values.map(function(d) { return d.color; });
-
-            // Ensure SVG is ready and has a transform group
-            var svg = d3.select('#os-bar-plot');
-            
             nv.addGraph(function() {
                 var chart = nv.models.discreteBarChart()
                     .x(function(d) { return d.key; })
@@ -151,8 +136,8 @@ $(document).on('appReady', function() {
                     .staggerLabels(true)
                     .showValues(true)
                     .valueFormat(d3.format(','))
-                    .duration(0)  // Disable transitions to avoid transform.baseVal errors
-                    .color(colorArray);
+                    .duration(250)
+                    .color(function(d) { return d.color; });
 
                 chart.tooltip.enabled(true);
                 chart.tooltip.contentGenerator(function(d) {
@@ -165,22 +150,22 @@ $(document).on('appReady', function() {
                     return '<h3>' + d.data.key + '</h3><p>' + val + ' clients<br><em>' + label + '</em></p>';
                 });
 
-                chart.discretebar.dispatch.on('elementClick', function(e) {
-                    var majorVersion = e.data.major;
-                    window.location.href = appUrl + '/show/listing/supported_os/supported_os#' + majorVersion;
-                });
-
-                svg
+                d3.select('#os-bar-plot')
                     .datum(chartData)
                     .style("width", width + "px")
                     .call(chart);
 
                 nv.utils.windowResize(function() {
                     panelWidth = d3.select('#os-supported-vertical-widget .panel-body').style("width");
-                    width = Math.max(minWidth, parseInt(panelWidth) || 600);
-                    svg
+                    width = Math.max(minWidth, parseInt(panelWidth));
+                    d3.select('#os-bar-plot')
                         .style("width", width + "px")
                         .call(chart);
+                });
+
+                chart.discretebar.dispatch.on('elementClick', function(e) {
+                    var majorVersion = e.data.major;
+                    window.location.href = appUrl + '/show/listing/supported_os/supported_os#' + majorVersion;
                 });
 
                 return chart;

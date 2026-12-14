@@ -40,17 +40,22 @@ class Supported_os_model extends \Model
             return self::$decodedYaml;
         }
 
+        // Check if we have cached supported OS YAML
         $cached_data_time = munkireport\models\Cache::select('value')
                         ->where('module', 'supported_os')
                         ->where('property', 'last_update')
                         ->value('value');
+        // Get the current time
         $current_time = time();
 
+        // Check if we have a null result or a week has passed
         if (!$skip_cache_refresh && ($cached_data_time == null || ($current_time > ($cached_data_time + 604800)))) {
+            // Get YAML from supported_os GitHub repo
             $web_request = new Request();
             $options = ['http_errors' => false];
             $yaml_result = (string) $web_request->get('https://raw.githubusercontent.com/munkireport/supported_os/master/supported_os_data.yml', $options);
 
+            // Check if we got results
             if (strpos($yaml_result, 'current_os: ') === false ){
                 error_log("Unable to fetch new YAML from supported_os GitHub page!! Using local version instead. ");
                 // print_r("Unable to fetch new YAML from supported_os GitHub page!! Using local version instead. ");
@@ -61,7 +66,8 @@ class Supported_os_model extends \Model
                 $cache_source = 1;
             }
 
-            $yaml_data = (object) Symfony\Component\Yaml\Yaml::parse($yaml_result);
+            // Decode YAML
+        $yaml_data = (object) Symfony\Component\Yaml\Yaml::parse($yaml_result);
             $current_os = $yaml_data->current_os;
             $digits = explode('.', $current_os);
             $mult = 10000;
@@ -71,6 +77,7 @@ class Supported_os_model extends \Model
                 $mult = $mult / 100;
             }
 
+            // Save new cache data to the cache table
             munkireport\models\Cache::updateOrCreate(
                 [
                     'module' => 'supported_os',
@@ -108,6 +115,7 @@ class Supported_os_model extends \Model
                 ]
             );
         } else {
+            // Retrieve cached YAML from database
             $yaml_result = munkireport\models\Cache::select('value')
                             ->where('module', 'supported_os')
                             ->where('property', 'yaml')
@@ -125,6 +133,8 @@ class Supported_os_model extends \Model
 
         return self::$decodedYaml;
     }
+
+    // ------------------------------------------------------------------------
 
     /**
      * Process method, is called by the client
