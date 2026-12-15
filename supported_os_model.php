@@ -279,7 +279,13 @@ class Supported_os_model extends \Model
         $new_version_array = str_split($new_version, 2);
         $new_version_string = $new_version_array[0].".".intval($new_version_array[1]).".".intval($new_version_array[2]);
 
-        $msg = $old_version_string . ' -- ' . $new_version_string; // →
+        // Needed check for broken MR 5.8.1
+        if (str_contains($GLOBALS['version'], '5.8.1.')) {
+            $msg = $old_version_string . ' -- ' . $new_version_string;
+        } else {
+            $msg = $old_version_string . ' → ' . $new_version_string;
+        }
+
         store_event($this->rs['serial_number'], "macOS updated", 'success', $msg);
     }
 }
